@@ -22,6 +22,7 @@ export class AgentConfig extends BaseConfig {
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
+  public readonly botLogin: string = process.env.BOT_LOGIN ?? 'schultz-bot';
 
   get owner(): string {
     return this.targetRepo.split('/')[0];

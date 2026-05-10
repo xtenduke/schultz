@@ -3,30 +3,25 @@ services:
     build: .
     restart: unless-stopped
     environment:
-      # Required
       GITHUB_TOKEN: ${GITHUB_TOKEN}
       GH_TOKEN: ${GITHUB_TOKEN}
-      # ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}  # omit to use claude.ai subscription via mounted credentials
       TARGET_REPO: ${TARGET_REPO}
-
-      # Git identity for commits
-      GIT_AUTHOR_NAME: "schultz-bot"
-      GIT_AUTHOR_EMAIL: "schultz-bot@users.noreply.github.com"
-      GIT_COMMITTER_NAME: "schultz-bot"
-      GIT_COMMITTER_EMAIL: "schultz-bot@users.noreply.github.com"
-
-      # Optional overrides
-      TRIGGER_LABEL: ${TRIGGER_LABEL:-ai-todo}
-      COMPLETE_LABEL: ${COMPLETE_LABEL:-ai-complete}
-      FAILED_LABEL: ${FAILED_LABEL:-ai-failed}
-      POLL_INTERVAL_MINUTES: ${POLL_INTERVAL_MINUTES:-5}
-      TEST_COMMAND: ${TEST_COMMAND:-npm test}
-      INSTALL_COMMAND: ${INSTALL_COMMAND:-npm ci}
-      TEST_CWD_SUBDIR: ${TEST_CWD_SUBDIR:-backend}
-      ALLOWED_AUTHORS: ${ALLOWED_AUTHORS:-}
-      CLAUDE_TIMEOUT_MS: ${CLAUDE_TIMEOUT_MS:-600000}
-      TEST_TIMEOUT_MS: ${TEST_TIMEOUT_MS:-300000}
+      TRIGGER_LABEL: ${TRIGGER_LABEL}
+      COMPLETE_LABEL: ${COMPLETE_LABEL}
+      FAILED_LABEL: ${FAILED_LABEL}
+      POLL_INTERVAL_MINUTES: ${POLL_INTERVAL_MINUTES}
+      TEST_COMMAND: ${TEST_COMMAND}
+      INSTALL_COMMAND: ${INSTALL_COMMAND}
+      TEST_CWD_SUBDIR: ${TEST_CWD_SUBDIR}
+      ALLOWED_AUTHORS: ${ALLOWED_AUTHORS}
+      BOT_LOGIN: ${BOT_LOGIN}
+      CLAUDE_TIMEOUT_MS: ${CLAUDE_TIMEOUT_MS}
+      TEST_TIMEOUT_MS: ${TEST_TIMEOUT_MS}
       WORK_DIR: /tmp/schultz
+      GIT_AUTHOR_NAME: ${BOT_LOGIN}
+      GIT_AUTHOR_EMAIL: ${BOT_LOGIN}@users.noreply.github.com
+      GIT_COMMITTER_NAME: ${BOT_LOGIN}
+      GIT_COMMITTER_EMAIL: ${BOT_LOGIN}@users.noreply.github.com
 
     volumes:
       - schultz-work:/tmp/schultz

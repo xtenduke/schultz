@@ -74,7 +74,7 @@ export class PrPoller implements OnModuleInit, OnModuleDestroy {
   private isActionable(comment: GitHubComment, lastSeen: number): boolean {
     if (comment.id <= lastSeen) return false;
     if (comment.body.startsWith('<!-- schultz -->')) return false;
-    if (!comment.body.includes('@schultz-bot')) return false;
+    if (!comment.body.includes(`@${this.config.botLogin}`)) return false;
     if (this.config.allowedAuthors.length > 0 && !this.config.allowedAuthors.includes(comment.authorLogin)) return false;
     return true;
   }

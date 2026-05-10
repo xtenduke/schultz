@@ -67,7 +67,7 @@ export class AgentService {
       const testResult = await this.runner.runTests(dir, this.config.testCwdSubdir);
 
       if (testResult.exitCode === 0) {
-        const prUrl = await this.runner.createPr(dir, issue.number, branchName, issue.title);
+        const prUrl = await this.runner.createPr(dir, issue.number, branchName, issue.title, claudeResult.stdout);
         this.logger.log(`PR created for #${issue.number}: ${prUrl}`);
         await this.swapLabels(issue.number, this.config.completeLabel);
       } else {
