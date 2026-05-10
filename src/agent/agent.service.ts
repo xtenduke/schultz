@@ -116,7 +116,8 @@ export class AgentService {
       await this.git.checkoutExistingBranch(dir, pr.headBranch);
 
       const diff = await this.git.getDiff(dir);
-      const prompt = this.buildRevisionPrompt(issue, diff, comment);
+      const ciLogs = await this.github.getPrFailureLogs(pr.number, pr.headBranch);
+      const prompt = this.buildRevisionPrompt(issue, diff, comment, ciLogs);
 
       const claudeResult = await this.runner.runClaude(dir, prompt);
       this.logger.log(`Claude finished revision (exit ${claudeResult.exitCode}) for PR #${pr.number}`);
@@ -165,22 +166,26 @@ export class AgentService {
     await this.github.addLabels(issueNumber, [addLabel]);
   }
 
-  private buildRevisionPrompt(issue: GitHubIssue | null, diff: string, comment: GitHubComment): string {
+  private buildRevisionPrompt(issue: GitHubIssue | null, diff: string, comment: GitHubComment, ciLogs: string): string {
     const issueContext = issue
       ? `Original issue #${issue.number}: ${issue.title}\n\n${issue.body ?? '(no description)'}\n\n`
       : '';
+    const ciSection = ciLogs
+      ? `\nCI failure logs:\n\`\`\`\n${ciLogs}\n\`\`\`\n`
+      : '\nCI checks are passing.\n';
     return `You are an AI coding assistant addressing review feedback on a pull request.
 
 ${issueContext}Current changes in this PR:
 \`\`\`diff
 ${diff.slice(0, 8000)}
 \`\`\`
-
+${ciSection}
 Review comment from ${comment.authorLogin}:
 ${comment.body}
 
 Instructions:
 - Address the feedback in the review comment
+- If CI is failing, fix the failures
 - Make minimal, focused changes
 - Follow existing code style and patterns
 - The main application code is in the backend/ directory`;

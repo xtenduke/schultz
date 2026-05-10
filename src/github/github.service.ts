@@ -119,6 +119,40 @@ export class GithubService {
     };
   }
 
+  async getPrFailureLogs(prNumber: number, headBranch: string): Promise<string> {
+    const checksRaw = await this.gh([
+      'pr', 'checks', String(prNumber),
+      '--repo', this.config.targetRepo,
+      '--json', 'name,state,conclusion',
+    ]).catch(() => '[]');
+
+    const checks: any[] = JSON.parse(checksRaw);
+    const failed = checks.filter((c) => c.conclusion === 'FAILURE' || c.conclusion === 'failure' || c.state === 'FAILURE');
+    if (failed.length === 0) return '';
+
+    const runsRaw = await this.gh([
+      'run', 'list',
+      '--repo', this.config.targetRepo,
+      '--branch', headBranch,
+      '--status', 'failure',
+      '--limit', '1',
+      '--json', 'databaseId',
+    ]).catch(() => '[]');
+
+    const runs: any[] = JSON.parse(runsRaw);
+    if (runs.length === 0) {
+      return `Failed checks: ${failed.map((c: any) => c.name).join(', ')}`;
+    }
+
+    const logs = await this.gh([
+      'run', 'view', String(runs[0].databaseId),
+      '--repo', this.config.targetRepo,
+      '--log-failed',
+    ]).catch(() => '');
+
+    return logs.slice(0, 6000);
+  }
+
   async branchExists(branchName: string): Promise<boolean> {
     try {
       await this.gh([
