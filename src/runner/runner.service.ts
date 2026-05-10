@@ -18,7 +18,7 @@ export class RunnerService {
   run(
     command: string,
     args: string[],
-    options: { cwd: string; env?: NodeJS.ProcessEnv; timeoutMs: number },
+    options: { cwd: string; env?: NodeJS.ProcessEnv; timeoutMs: number; stdin?: string },
   ): Promise<RunResult> {
     return new Promise((resolve, reject) => {
       const child = spawn(command, args, {
@@ -35,7 +35,7 @@ export class RunnerService {
 
       const timer = setTimeout(() => {
         child.kill('SIGTERM');
-        reject(new Error(`Timed out after ${options.timeoutMs}ms: ${command} ${args.join(' ')}`));
+        reject(new Error(`Timed out after ${options.timeoutMs}ms: ${command} ${args[0]}`));
       }, options.timeoutMs);
 
       child.on('close', (code) => {
@@ -47,6 +47,11 @@ export class RunnerService {
         clearTimeout(timer);
         reject(err);
       });
+
+      if (options.stdin !== undefined) {
+        child.stdin.write(options.stdin);
+        child.stdin.end();
+      }
     });
   }
 
@@ -54,7 +59,7 @@ export class RunnerService {
     this.logger.log(`Running claude in ${dir}`);
     return this.run(
       'claude',
-      ['--print', '--dangerously-skip-permissions', '--', prompt],
+      ['--print', '--dangerously-skip-permissions'],
       {
         cwd: dir,
         env: {
@@ -62,6 +67,7 @@ export class RunnerService {
           ...(this.config.anthropicApiKey && { ANTHROPIC_API_KEY: this.config.anthropicApiKey }),
         },
         timeoutMs: this.config.claudeTimeoutMs,
+        stdin: prompt,
       },
     );
   }

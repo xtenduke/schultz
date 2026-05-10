@@ -117,15 +117,29 @@ export class AgentService {
 
       const diff = await this.git.getDiff(dir);
       const ciLogs = await this.github.getPrFailureLogs(pr.number, pr.headBranch);
+      this.logger.log(`PR #${pr.number} ciLogs length: ${ciLogs.length}, diff length: ${diff.length}`);
       const prompt = this.buildRevisionPrompt(issue, diff, comment, ciLogs);
 
       const claudeResult = await this.runner.runClaude(dir, prompt);
       this.logger.log(`Claude finished revision (exit ${claudeResult.exitCode}) for PR #${pr.number}`);
 
+      if (claudeResult.exitCode !== 0) {
+        const output = `${claudeResult.stdout}\n${claudeResult.stderr}`.trim().slice(0, 4000);
+        this.logger.error(`Claude failed on PR #${pr.number}:\n${output}`);
+        await this.github.addComment(pr.number, `<!-- schultz -->\nFailed to run Claude.\n\n\`\`\`\n${output}\n\`\`\``);
+        await this.github.addCommentReaction(comment.id, 'rocket').catch(() => {});
+        return;
+      }
+
       const { nothingToCommit } = await this.git.commitAll(dir, `AI: address review feedback on PR #${pr.number}`);
 
+      const claudeSummary = this.extractRevisionSummary(claudeResult.stdout);
+
       if (nothingToCommit) {
-        await this.github.addComment(pr.number, `<!-- schultz -->\nI reviewed the feedback but had no changes to make.`);
+        await this.github.addComment(
+          pr.number,
+          `<!-- schultz -->\n${claudeSummary || "I reviewed the feedback but didn't find any changes to make."}`,
+        );
         await this.github.addCommentReaction(comment.id, 'rocket').catch(() => {});
         return;
       }
@@ -139,12 +153,15 @@ export class AgentService {
       const testResult = await this.runner.runTests(dir, this.config.testCwdSubdir);
 
       if (testResult.exitCode === 0) {
-        await this.github.addComment(pr.number, `<!-- schultz -->\nI've pushed updates based on your feedback.`);
-      } else {
-        const output = `${testResult.stdout}\n${testResult.stderr}`.trim().slice(0, 8000);
         await this.github.addComment(
           pr.number,
-          `<!-- schultz -->\nI pushed changes but tests are failing.\n\n\`\`\`\n${output}\n\`\`\``,
+          `<!-- schultz -->\n${claudeSummary || "I've pushed updates based on your feedback."}`,
+        );
+      } else {
+        const testOutput = `${testResult.stdout}\n${testResult.stderr}`.trim().slice(0, 6000);
+        await this.github.addComment(
+          pr.number,
+          `<!-- schultz -->\n${claudeSummary ? claudeSummary + '\n\n' : ''}Tests are still failing:\n\n\`\`\`\n${testOutput}\n\`\`\``,
         );
       }
       await this.github.addCommentReaction(comment.id, 'rocket').catch(() => {});
@@ -156,6 +173,12 @@ export class AgentService {
     } finally {
       if (dir) await this.git.cleanup(dir).catch(() => {});
     }
+  }
+
+  private extractRevisionSummary(stdout: string): string {
+    const marker = stdout.lastIndexOf('\n---\n');
+    if (marker !== -1) return stdout.slice(marker + 5).trim().slice(0, 3000);
+    return stdout.trim().slice(0, 3000);
   }
 
   private parseIssueNumber(branchName: string): number | null {
@@ -190,7 +213,8 @@ Instructions:
 - If CI is failing, fix the failures
 - Make minimal, focused changes
 - Follow existing code style and patterns
-- The main application code is in the backend/ directory`;
+- The main application code is in the backend/ directory
+- At the very end of your response, write a brief conversational summary (2-4 sentences) of what you found and what you changed, as if you were replying directly to the reviewer. Start this section with "---" on its own line.`;
   }
 
   private buildPrompt(issue: GitHubIssue): string {

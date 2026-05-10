@@ -25,7 +25,8 @@ services:
 
     volumes:
       - schultz-work:/tmp/schultz
-      - ${HOME}/.claude:/root/.claude
+      - ${HOME}/.claude:/home/agent/.claude
+      - ${HOME}/.claude.json:/home/agent/.claude.json
 
     mem_limit: 4g
     cpus: "2.0"
