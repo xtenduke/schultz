@@ -10,10 +10,10 @@ services:
       TARGET_REPO: ${TARGET_REPO}
 
       # Git identity for commits
-      GIT_AUTHOR_NAME: "Schultz AI"
-      GIT_AUTHOR_EMAIL: "schultz@users.noreply.github.com"
-      GIT_COMMITTER_NAME: "Schultz AI"
-      GIT_COMMITTER_EMAIL: "schultz@users.noreply.github.com"
+      GIT_AUTHOR_NAME: "schultz-bot"
+      GIT_AUTHOR_EMAIL: "schultz-bot@users.noreply.github.com"
+      GIT_COMMITTER_NAME: "schultz-bot"
+      GIT_COMMITTER_EMAIL: "schultz-bot@users.noreply.github.com"
 
       # Optional overrides
       TRIGGER_LABEL: ${TRIGGER_LABEL:-ai-todo}

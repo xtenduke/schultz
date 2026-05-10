@@ -43,7 +43,7 @@ export class AgentService {
         this.logger.warn(`Claude made no changes for #${issue.number}`);
         await this.github.addComment(
           issue.number,
-          `Schultz AI processed this issue but made no file changes.\n\nClaude output:\n\`\`\`\n${claudeResult.stdout.slice(0, 4000)}\n\`\`\``,
+          `<!-- schultz -->\nSchultz AI processed this issue but made no file changes.\n\nClaude output:\n\`\`\`\n${claudeResult.stdout.slice(0, 4000)}\n\`\`\``,
         );
         await this.swapLabels(issue.number, this.config.failedLabel);
         return;
@@ -57,7 +57,7 @@ export class AgentService {
           const output = `${installResult.stdout}\n${installResult.stderr}`.trim().slice(0, 4000);
           await this.github.addComment(
             issue.number,
-            `Schultz AI pushed branch \`${branchName}\` but dependency install failed.\n\n\`\`\`\n${output}\n\`\`\``,
+            `<!-- schultz -->\nSchultz AI pushed branch \`${branchName}\` but dependency install failed.\n\n\`\`\`\n${output}\n\`\`\``,
           );
           await this.swapLabels(issue.number, this.config.failedLabel);
           return;
@@ -75,7 +75,7 @@ export class AgentService {
         const output = `${testResult.stdout}\n${testResult.stderr}`.trim().slice(0, 8000);
         await this.github.addComment(
           issue.number,
-          `Schultz AI pushed branch \`${branchName}\` but tests failed.\n\n**Test output:**\n\`\`\`\n${output}\n\`\`\``,
+          `<!-- schultz -->\nSchultz AI pushed branch \`${branchName}\` but tests failed.\n\n**Test output:**\n\`\`\`\n${output}\n\`\`\``,
         );
         await this.swapLabels(issue.number, this.config.failedLabel);
       }
@@ -84,7 +84,7 @@ export class AgentService {
       try {
         await this.github.addComment(
           issue.number,
-          `Schultz AI encountered an unexpected error: \`${err.message}\``,
+          `<!-- schultz -->\nSchultz AI encountered an unexpected error: \`${err.message}\``,
         );
         await this.swapLabels(issue.number, this.config.failedLabel);
       } catch {}
@@ -113,7 +113,7 @@ export class AgentService {
       const { nothingToCommit } = await this.git.commitAll(dir, `AI: address review feedback on PR #${pr.number}`);
 
       if (nothingToCommit) {
-        await this.github.addComment(pr.number, `I reviewed the feedback but had no changes to make.`);
+        await this.github.addComment(pr.number, `<!-- schultz -->\nI reviewed the feedback but had no changes to make.`);
         return;
       }
 
@@ -126,18 +126,18 @@ export class AgentService {
       const testResult = await this.runner.runTests(dir, this.config.testCwdSubdir);
 
       if (testResult.exitCode === 0) {
-        await this.github.addComment(pr.number, `I've pushed updates based on your feedback.`);
+        await this.github.addComment(pr.number, `<!-- schultz -->\nI've pushed updates based on your feedback.`);
       } else {
         const output = `${testResult.stdout}\n${testResult.stderr}`.trim().slice(0, 8000);
         await this.github.addComment(
           pr.number,
-          `I pushed changes but tests are failing.\n\n\`\`\`\n${output}\n\`\`\``,
+          `<!-- schultz -->\nI pushed changes but tests are failing.\n\n\`\`\`\n${output}\n\`\`\``,
         );
       }
     } catch (err: any) {
       this.logger.error(`Unexpected error revising PR #${pr.number}: ${err.message}`);
       try {
-        await this.github.addComment(pr.number, `Encountered an unexpected error: \`${err.message}\``);
+        await this.github.addComment(pr.number, `<!-- schultz -->\nEncountered an unexpected error: \`${err.message}\``);
       } catch {}
     } finally {
       if (dir) await this.git.cleanup(dir).catch(() => {});
