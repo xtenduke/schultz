@@ -19,11 +19,7 @@ COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/node_modules ./node_modules
 COPY package*.json ./
 
-RUN mkdir -p /tmp/schultz \
-    && adduser -D -u 1001 agent \
-    && chown -R agent:agent /app /tmp/schultz
-
-USER agent
+RUN mkdir -p /tmp/schultz
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
   CMD pgrep -f "node dist/main" || exit 1
