@@ -57,7 +57,10 @@ export class RunnerService {
       ['--print', '--dangerously-skip-permissions', '--', prompt],
       {
         cwd: dir,
-        env: { ...process.env, ANTHROPIC_API_KEY: this.config.anthropicApiKey },
+        env: {
+          ...process.env,
+          ...(this.config.anthropicApiKey && { ANTHROPIC_API_KEY: this.config.anthropicApiKey }),
+        },
         timeoutMs: this.config.claudeTimeoutMs,
       },
     );

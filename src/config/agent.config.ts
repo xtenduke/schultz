@@ -5,7 +5,7 @@ import { BaseConfig } from './base.config.js';
 @Injectable()
 export class AgentConfig extends BaseConfig {
   public readonly githubToken: string = process.env.GITHUB_TOKEN!;
-  public readonly anthropicApiKey: string = process.env.ANTHROPIC_API_KEY!;
+  public readonly anthropicApiKey?: string = process.env.ANTHROPIC_API_KEY;
   public readonly targetRepo: string = process.env.TARGET_REPO!;
   public readonly triggerLabel: string = process.env.TRIGGER_LABEL ?? 'ai-todo';
   public readonly completeLabel: string = process.env.COMPLETE_LABEL ?? 'ai-complete';
@@ -33,7 +33,7 @@ export class AgentConfig extends BaseConfig {
 
   public schema = Joi.object<AgentConfig>({
     githubToken: Joi.string().required(),
-    anthropicApiKey: Joi.string().required(),
+    anthropicApiKey: Joi.string().optional(),
     targetRepo: Joi.string()
       .pattern(/^.+\/.+$/)
       .required(),
