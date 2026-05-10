@@ -34,6 +34,17 @@ export class AgentService {
       const claudeResult = await this.runner.runClaude(dir, this.buildPrompt(issue));
       this.logger.log(`Claude finished (exit ${claudeResult.exitCode}) for #${issue.number}`);
 
+      if (claudeResult.exitCode !== 0) {
+        const output = `${claudeResult.stdout}\n${claudeResult.stderr}`.trim().slice(0, 4000);
+        this.logger.error(`Claude failed for #${issue.number}:\n${output}`);
+        await this.github.addComment(
+          issue.number,
+          `<!-- schultz -->\nSchultz AI failed to run Claude.\n\n\`\`\`\n${output}\n\`\`\``,
+        );
+        await this.swapLabels(issue.number, this.config.failedLabel);
+        return;
+      }
+
       const { nothingToCommit } = await this.git.commitAll(
         dir,
         `AI: ${issue.title} (closes #${issue.number})`,
