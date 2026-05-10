@@ -46,6 +46,16 @@ export class GitService {
     await this.run('git', ['checkout', '-b', branchName], dir);
   }
 
+  async checkoutExistingBranch(dir: string, branchName: string): Promise<void> {
+    await this.run('git', ['fetch', 'origin'], dir);
+    await this.run('git', ['checkout', '--track', `origin/${branchName}`], dir);
+  }
+
+  async getDiff(dir: string): Promise<string> {
+    const { stdout } = await this.run('git', ['diff', 'origin/main...HEAD'], dir);
+    return stdout;
+  }
+
   async commitAll(dir: string, message: string): Promise<{ nothingToCommit: boolean }> {
     await this.run('git', ['add', '-A'], dir);
     try {

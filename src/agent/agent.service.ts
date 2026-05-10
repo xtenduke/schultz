@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { AgentConfig } from '../config/agent.config.js';
 import { GithubService } from '../github/github.service.js';
-import { GitHubIssue } from '../github/github.types.js';
+import { GitHubComment, GitHubIssue, GitHubPr } from '../github/github.types.js';
 import { GitService } from '../git/git.service.js';
 import { RunnerService } from '../runner/runner.service.js';
 
@@ -93,9 +93,86 @@ export class AgentService {
     }
   }
 
+  async revisePr(pr: GitHubPr, comment: GitHubComment): Promise<void> {
+    this.logger.log(`Revising PR #${pr.number} based on comment from ${comment.authorLogin}`);
+
+    const issueNumber = this.parseIssueNumber(pr.headBranch);
+    const issue = issueNumber ? await this.github.getIssue(issueNumber) : null;
+
+    let dir: string | undefined;
+    try {
+      dir = await this.git.cloneRepo();
+      await this.git.checkoutExistingBranch(dir, pr.headBranch);
+
+      const diff = await this.git.getDiff(dir);
+      const prompt = this.buildRevisionPrompt(issue, diff, comment);
+
+      const claudeResult = await this.runner.runClaude(dir, prompt);
+      this.logger.log(`Claude finished revision (exit ${claudeResult.exitCode}) for PR #${pr.number}`);
+
+      const { nothingToCommit } = await this.git.commitAll(dir, `AI: address review feedback on PR #${pr.number}`);
+
+      if (nothingToCommit) {
+        await this.github.addComment(pr.number, `I reviewed the feedback but had no changes to make.`);
+        return;
+      }
+
+      await this.git.pushBranch(dir, pr.headBranch);
+
+      if (!this.config.skipInstall) {
+        await this.runner.installDeps(dir, this.config.testCwdSubdir);
+      }
+
+      const testResult = await this.runner.runTests(dir, this.config.testCwdSubdir);
+
+      if (testResult.exitCode === 0) {
+        await this.github.addComment(pr.number, `I've pushed updates based on your feedback.`);
+      } else {
+        const output = `${testResult.stdout}\n${testResult.stderr}`.trim().slice(0, 8000);
+        await this.github.addComment(
+          pr.number,
+          `I pushed changes but tests are failing.\n\n\`\`\`\n${output}\n\`\`\``,
+        );
+      }
+    } catch (err: any) {
+      this.logger.error(`Unexpected error revising PR #${pr.number}: ${err.message}`);
+      try {
+        await this.github.addComment(pr.number, `Encountered an unexpected error: \`${err.message}\``);
+      } catch {}
+    } finally {
+      if (dir) await this.git.cleanup(dir).catch(() => {});
+    }
+  }
+
+  private parseIssueNumber(branchName: string): number | null {
+    const match = branchName.match(/^ai\/issue-(\d+)-/);
+    return match ? parseInt(match[1], 10) : null;
+  }
+
   private async swapLabels(issueNumber: number, addLabel: string): Promise<void> {
     await this.github.removeLabel(issueNumber, this.config.triggerLabel);
     await this.github.addLabels(issueNumber, [addLabel]);
+  }
+
+  private buildRevisionPrompt(issue: GitHubIssue | null, diff: string, comment: GitHubComment): string {
+    const issueContext = issue
+      ? `Original issue #${issue.number}: ${issue.title}\n\n${issue.body ?? '(no description)'}\n\n`
+      : '';
+    return `You are an AI coding assistant addressing review feedback on a pull request.
+
+${issueContext}Current changes in this PR:
+\`\`\`diff
+${diff.slice(0, 8000)}
+\`\`\`
+
+Review comment from ${comment.authorLogin}:
+${comment.body}
+
+Instructions:
+- Address the feedback in the review comment
+- Make minimal, focused changes
+- Follow existing code style and patterns
+- The main application code is in the backend/ directory`;
   }
 
   private buildPrompt(issue: GitHubIssue): string {

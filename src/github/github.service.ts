@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { spawn } from 'child_process';
 import { AgentConfig } from '../config/agent.config.js';
-import { GitHubIssue } from './github.types.js';
+import { GitHubComment, GitHubIssue, GitHubPr } from './github.types.js';
 
 @Injectable()
 export class GithubService {
@@ -71,6 +71,52 @@ export class GithubService {
       '--repo', this.config.targetRepo,
       '--body', body,
     ]);
+  }
+
+  async getSchultzPrs(): Promise<GitHubPr[]> {
+    const output = await this.gh([
+      'pr', 'list',
+      '--repo', this.config.targetRepo,
+      '--state', 'open',
+      '--json', 'number,title,headRefName',
+    ]);
+    const prs: any[] = JSON.parse(output);
+    return prs
+      .filter((p) => p.headRefName?.startsWith('ai/issue-'))
+      .map((p) => ({ number: p.number, title: p.title, headBranch: p.headRefName }));
+  }
+
+  async getPrComments(prNumber: number): Promise<GitHubComment[]> {
+    const output = await this.gh([
+      'api', `repos/${this.config.targetRepo}/issues/${prNumber}/comments`,
+    ]);
+    const comments: any[] = JSON.parse(output);
+    return comments.map((c) => ({
+      id: c.id,
+      body: c.body,
+      authorLogin: c.user.login,
+    }));
+  }
+
+  async getBotLogin(): Promise<string> {
+    const output = await this.gh(['api', 'user', '--jq', '.login']);
+    return output.trim();
+  }
+
+  async getIssue(issueNumber: number): Promise<GitHubIssue> {
+    const output = await this.gh([
+      'issue', 'view', String(issueNumber),
+      '--repo', this.config.targetRepo,
+      '--json', 'number,title,body,author,labels',
+    ]);
+    const i = JSON.parse(output);
+    return {
+      number: i.number,
+      title: i.title,
+      body: i.body || null,
+      authorLogin: i.author?.login ?? '',
+      labels: i.labels.map((l: any) => l.name as string),
+    };
   }
 
   async branchExists(branchName: string): Promise<boolean> {
