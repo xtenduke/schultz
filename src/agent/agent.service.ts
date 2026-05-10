@@ -78,7 +78,8 @@ export class AgentService {
       const testResult = await this.runner.runTests(dir, this.config.testCwdSubdir);
 
       if (testResult.exitCode === 0) {
-        const prUrl = await this.runner.createPr(dir, issue.number, branchName, issue.title, claudeResult.stdout);
+        const prSummary = this.extractRevisionSummary(claudeResult.stdout);
+      const prUrl = await this.runner.createPr(dir, issue.number, branchName, issue.title, prSummary);
         this.logger.log(`PR created for #${issue.number}: ${prUrl}`);
         await this.swapLabels(issue.number, this.config.completeLabel);
       } else {
@@ -237,6 +238,7 @@ Instructions:
 - Follow the existing code style and patterns in this repository
 - Do not modify test files unless the issue explicitly requires it
 - Do not add new dependencies unless strictly necessary
-- The main application code is in the backend/ directory`;
+- The main application code is in the backend/ directory
+- At the very end of your response, write a concise PR description (3-8 sentences) explaining your approach and what you changed. Start this section with "---" on its own line. Write it as a developer would in a pull request — what the problem was, what you changed, and any trade-offs or notes worth flagging.`;
   }
 }
