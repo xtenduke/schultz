@@ -6,7 +6,8 @@
     "build": "nest build",
     "start:dev": "nest start --watch",
     "start:prod": "node dist/main",
-    "test": "jest"
+    "test": "jest",
+    "deploy": "docker compose down --remove-orphans && docker compose up -d --build && docker compose logs -f"
   },
   "dependencies": {
     "@nestjs/common": "^11.1.18",

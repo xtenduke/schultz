@@ -9,7 +9,6 @@ import { AgentService } from './agent.service.js';
 @Injectable()
 export class PrPoller implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(PrPoller.name);
-  private readonly seenComments = new Map<number, number>(); // prNumber -> last seen comment id
   private readonly inProgress = new Set<string>(); // `${prNumber}:${commentId}`
   private botLogin: string = '';
 
@@ -45,22 +44,19 @@ export class PrPoller implements OnModuleInit, OnModuleDestroy {
 
     for (const pr of prs) {
       const comments = await this.github.getPrComments(pr.number).catch(() => []);
-      const lastSeen = this.seenComments.get(pr.number);
+      const candidates = comments.filter((c) => this.isActionable(c));
 
-      if (lastSeen === undefined) {
-        const maxId = comments.length ? Math.max(...comments.map((c) => c.id)) : 0;
-        this.seenComments.set(pr.number, maxId);
-        continue;
+      const unhandled: typeof candidates = [];
+      for (const c of candidates) {
+        if (this.inProgress.has(`${pr.number}:${c.id}`)) continue;
+        const reactions = await this.github.getCommentReactions(c.id).catch(() => []);
+        if (!(reactions as string[]).includes('rocket')) unhandled.push(c);
       }
 
-      const newComments = comments.filter((c) => this.isActionable(c, lastSeen));
-      if (newComments.length === 0) continue;
+      if (unhandled.length === 0) continue;
 
-      this.seenComments.set(pr.number, Math.max(...newComments.map((c) => c.id)));
-
-      const latest = newComments[newComments.length - 1];
+      const latest = unhandled[unhandled.length - 1];
       const key = `${pr.number}:${latest.id}`;
-      if (this.inProgress.has(key)) continue;
 
       this.logger.log(`New comment on PR #${pr.number} from ${latest.authorLogin}, revising...`);
       this.inProgress.add(key);
@@ -71,8 +67,7 @@ export class PrPoller implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  private isActionable(comment: GitHubComment, lastSeen: number): boolean {
-    if (comment.id <= lastSeen) return false;
+  private isActionable(comment: GitHubComment): boolean {
     if (comment.body.startsWith('<!-- schultz -->')) return false;
     if (!comment.body.includes(`@${this.config.botLogin}`)) return false;
     if (this.config.allowedAuthors.length > 0 && !this.config.allowedAuthors.includes(comment.authorLogin)) return false;

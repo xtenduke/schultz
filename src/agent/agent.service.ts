@@ -126,6 +126,7 @@ export class AgentService {
 
       if (nothingToCommit) {
         await this.github.addComment(pr.number, `<!-- schultz -->\nI reviewed the feedback but had no changes to make.`);
+        await this.github.addCommentReaction(comment.id, 'rocket').catch(() => {});
         return;
       }
 
@@ -146,6 +147,7 @@ export class AgentService {
           `<!-- schultz -->\nI pushed changes but tests are failing.\n\n\`\`\`\n${output}\n\`\`\``,
         );
       }
+      await this.github.addCommentReaction(comment.id, 'rocket').catch(() => {});
     } catch (err: any) {
       this.logger.error(`Unexpected error revising PR #${pr.number}: ${err.message}`);
       try {

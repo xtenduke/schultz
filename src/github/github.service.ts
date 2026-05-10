@@ -119,6 +119,22 @@ export class GithubService {
     };
   }
 
+  async getCommentReactions(commentId: number): Promise<string[]> {
+    const output = await this.gh([
+      'api', `repos/${this.config.targetRepo}/issues/comments/${commentId}/reactions`,
+      '--jq', '.[].content',
+    ]).catch(() => '');
+    return output.trim().split('\n').filter(Boolean);
+  }
+
+  async addCommentReaction(commentId: number, reaction: string): Promise<void> {
+    await this.gh([
+      'api', `repos/${this.config.targetRepo}/issues/comments/${commentId}/reactions`,
+      '--method', 'POST',
+      '-f', `content=${reaction}`,
+    ]);
+  }
+
   async getPrFailureLogs(prNumber: number, headBranch: string): Promise<string> {
     const checksRaw = await this.gh([
       'pr', 'checks', String(prNumber),
