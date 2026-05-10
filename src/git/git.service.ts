@@ -38,6 +38,9 @@ export class GitService {
     await fs.mkdir(dir, { recursive: true });
     const repoUrl = `https://x-access-token:${this.config.githubToken}@github.com/${this.config.targetRepo}.git`;
     await this.run('git', ['clone', repoUrl, '.'], dir);
+    const botEmail = `${this.config.botLogin}@users.noreply.github.com`;
+    await this.run('git', ['config', 'user.name', this.config.botLogin], dir);
+    await this.run('git', ['config', 'user.email', botEmail], dir);
     this.logger.log(`Cloned ${this.config.targetRepo} to ${dir}`);
     return dir;
   }

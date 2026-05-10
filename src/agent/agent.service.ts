@@ -145,26 +145,34 @@ export class AgentService {
       }
 
       await this.git.pushBranch(dir, pr.headBranch);
-
-      if (!this.config.skipInstall) {
-        await this.runner.installDeps(dir, this.config.testCwdSubdir);
-      }
-
-      const testResult = await this.runner.runTests(dir, this.config.testCwdSubdir);
-
-      if (testResult.exitCode === 0) {
-        await this.github.addComment(
-          pr.number,
-          `<!-- schultz -->\n${claudeSummary || "I've pushed updates based on your feedback."}`,
-        );
-      } else {
-        const testOutput = `${testResult.stdout}\n${testResult.stderr}`.trim().slice(0, 6000);
-        await this.github.addComment(
-          pr.number,
-          `<!-- schultz -->\n${claudeSummary ? claudeSummary + '\n\n' : ''}Tests are still failing:\n\n\`\`\`\n${testOutput}\n\`\`\``,
-        );
-      }
       await this.github.addCommentReaction(comment.id, 'rocket').catch(() => {});
+
+      await this.github.addComment(
+        pr.number,
+        `<!-- schultz -->\n${claudeSummary || "I've pushed updates — waiting for CI..."}\n\n_Watching CI..._`,
+      );
+
+      const ci = await this.github.waitForCi(pr.headBranch);
+
+      if (ci.status === 'success') {
+        await this.github.addComment(pr.number, `<!-- schultz -->\nCI passed ✓`);
+      } else if (ci.status === 'failure') {
+        await this.github.addComment(
+          pr.number,
+          `<!-- schultz -->\nCI failed. Attempting auto-fix...\n\n\`\`\`\n${ci.logs}\n\`\`\``,
+        );
+        const fixPrompt = this.buildRevisionPrompt(issue, await this.git.getDiff(dir), comment, ci.logs);
+        const fixResult = await this.runner.runClaude(dir, fixPrompt);
+        if (fixResult.exitCode === 0) {
+          const { nothingToCommit } = await this.git.commitAll(dir, `AI: fix CI failures on PR #${pr.number}`);
+          if (!nothingToCommit) {
+            await this.git.pushBranch(dir, pr.headBranch);
+            await this.github.addComment(pr.number, `<!-- schultz -->\nPushed a follow-up fix — CI is running again.`);
+          }
+        }
+      } else {
+        await this.github.addComment(pr.number, `<!-- schultz -->\nCI didn't complete within the timeout — check it manually.`);
+      }
     } catch (err: any) {
       this.logger.error(`Unexpected error revising PR #${pr.number}: ${err.message}`);
       try {

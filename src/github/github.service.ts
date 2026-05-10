@@ -159,6 +159,45 @@ export class GithubService {
     return logs.slice(0, 6000);
   }
 
+  async waitForCi(
+    headBranch: string,
+    timeoutMs = 20 * 60 * 1000,
+  ): Promise<{ status: 'success' | 'failure' | 'timeout'; logs: string }> {
+    const deadline = Date.now() + timeoutMs;
+    const poll = 30_000;
+
+    while (Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, poll));
+
+      const raw = await this.gh([
+        'run', 'list',
+        '--repo', this.config.targetRepo,
+        '--branch', headBranch,
+        '--limit', '5',
+        '--json', 'databaseId,status,conclusion',
+      ]).catch(() => '[]');
+
+      const runs: any[] = JSON.parse(raw);
+      if (runs.length === 0) continue;
+
+      const inProgress = runs.some((r) => r.status === 'in_progress' || r.status === 'queued');
+      if (inProgress) continue;
+
+      const latest = runs[0];
+      if (latest.conclusion === 'success') return { status: 'success', logs: '' };
+
+      const logs = await this.gh([
+        'run', 'view', String(latest.databaseId),
+        '--repo', this.config.targetRepo,
+        '--log-failed',
+      ]).catch(() => '');
+
+      return { status: 'failure', logs: logs.slice(0, 6000) };
+    }
+
+    return { status: 'timeout', logs: '' };
+  }
+
   async branchExists(branchName: string): Promise<boolean> {
     try {
       await this.gh([
